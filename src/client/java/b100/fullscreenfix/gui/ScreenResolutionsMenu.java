@@ -152,10 +152,16 @@ public class ScreenResolutionsMenu extends GuiScreen {
 	}
 	
 	public void apply() {
+		VideoMode mode;
 		if(selectedMode != null) {
-			FullscreenFix.FULLSCREEN_VIDEO_MODE.set(new VideoMode(selectedMode.mode));
+			mode = new VideoMode(selectedMode.mode);
 		}else {
-			FullscreenFix.FULLSCREEN_VIDEO_MODE.set(null);
+			mode = null;
+		}
+		FullscreenFix.debugPrint("Apply Mode: " + mode);
+		FullscreenFix.FULLSCREEN_VIDEO_MODE.set(mode);
+		if(FullscreenFix.isFullscreenEnabled()) {
+			FullscreenFix.setFullscreen(false);	
 		}
 		FullscreenFix.setFullscreen(true);
 		FullscreenFix.CONFIG.save();
@@ -204,29 +210,22 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		if(videoMode == null) {
 			return null;
 		}
-		FullscreenFix.debugPrint("Get RefreshRate: " + videoMode.toConfigString());
-		
 		Monitor monitor = monitorMap.get(videoMode.mode.displayID());
-		FullscreenFix.debugPrint("  Monitor: " + monitor);
 		if(monitor == null) {
 			return null;
 		}
 		
 		Resolution resolution = monitor.get(videoMode.mode.w(), videoMode.mode.h());
-		FullscreenFix.debugPrint("  Resolution: " + resolution);
 		if(resolution == null) {
 			return null;
 		}
 		
 		RefreshRate refreshRate = resolution.get(videoMode.mode);
-		FullscreenFix.debugPrint("  Refresh Rate: " + refreshRate);
 		
 		return refreshRate;
 	}
 	
 	public void setFocused(RefreshRate refreshRate) {
-		FullscreenFix.debugPrint("Focus: " + refreshRate);
-		
 		if(refreshRate == null) {
 			getMonitorElement(null).setFocused(true);
 			return;
@@ -248,7 +247,6 @@ public class ScreenResolutionsMenu extends GuiScreen {
 			return false;
 		}
 		
-		FullscreenFix.debugPrint("Set Monitor: " + monitor);
 		resolutionList.removeAll();
 		
 		if(monitor != null) {
@@ -266,8 +264,6 @@ public class ScreenResolutionsMenu extends GuiScreen {
 			ResolutionElement resolutionElement = getResolutionElement(resolution);
 			if(resolutionElement != null) {
 				resolutionElement.setFocused(true);
-			}else {
-				FullscreenFix.debugPrint("No resolution element to focus!");	
 			}
 		}else {
 			setResolution(null);
@@ -282,7 +278,6 @@ public class ScreenResolutionsMenu extends GuiScreen {
 			return false;
 		}
 		
-		FullscreenFix.debugPrint("Set Resolution: " + resolution);
 		refreshRateList.removeAll();
 		
 		if(resolution != null) {
@@ -309,8 +304,6 @@ public class ScreenResolutionsMenu extends GuiScreen {
 			RefreshRateElement refreshRateElement = getRefreshRateElement(refreshRate);
 			if(refreshRateElement != null) {
 				refreshRateElement.setFocused(true);
-			}else {
-				FullscreenFix.debugPrint("No element to focus for " + refreshRate + "!");	
 			}
 		}else {
 			setRefreshRate(null);
@@ -324,8 +317,6 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		if(isRefreshRateSet(refreshRate)) {
 			return false;
 		}
-		
-		FullscreenFix.debugPrint("Set Refresh Rate: " + refreshRate);
 		
 		if(refreshRate != null) {
 			// Put in cache

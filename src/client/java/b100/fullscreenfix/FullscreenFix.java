@@ -77,7 +77,9 @@ public class FullscreenFix {
 		CONFIG.add("captureCursorInFullscreen", CAPTURE_CURSOR);
 		CONFIG.add("configScreenHotkeyEnabled", CONFIG_SCREEN_HOTKEY_ENABLED);
 		CONFIG.add("fullscreenVideoMode", FULLSCREEN_VIDEO_MODE);
-		CONFIG.load();
+		
+		// Config can't be loaded here because SDL is not initialized,
+		// and it needs to be initialized to parse the fullscreen video mode
 	}
 
 	/**

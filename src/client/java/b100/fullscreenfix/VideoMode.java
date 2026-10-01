@@ -37,7 +37,7 @@ public class VideoMode implements ConfigStringifiable {
 			String entry = str[i];
 			int j = entry.indexOf(':');
 			String key = entry.substring(0, j);
-			float value = Integer.parseInt(entry.substring(j + 1));
+			float value = Float.parseFloat(entry.substring(j + 1));
 			
 			if(key.equals("x")) {
 				x = (int) value;
