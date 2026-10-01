@@ -1,17 +1,16 @@
 package b100.fullscreenfix;
 
-import static b100.fullscreenfix.Global.INDEV;
-import static b100.fullscreenfix.Global.MODID;
+import static b100.fullscreenfix.Global.*;
 
 import java.util.Optional;
 import java.util.function.Function;
 
-import com.mojang.blaze3d.platform.Window;
+import org.lwjgl.sdl.SDLHints;
+
 import com.mojang.serialization.Codec;
 
 import b100.fullscreenfix.gui.ConfigScreen;
 import b100.fullscreenfix.mixin.access.WindowAccess;
-import b100.fullscreenfix.util.GLFWUtil;
 import b100.lib.client.gui.util.GuiUtils;
 import b100.lib.client.mixin.IScreen;
 import b100.lib.config.properties.PropertiesFile;
@@ -33,31 +32,18 @@ import net.minecraft.util.Util.OS;
 
 public class FullscreenFix {
 	
-	private static Window window;
-
-	public static boolean windowNeedsUpdate = true;
-	public static boolean fullscreenModeWasChanged = false;
-	
 	// Config
 	public static final PropertiesFile CONFIG = new PropertiesFile(Global.CONFIG_FILE);
 	
 	public static final BooleanProperty ENABLE_NEXT_LAUNCH = BooleanProperty.create(Global.MOD_ENABLED);
 	public static final BooleanProperty ENABLE_FULLSCREEN = BooleanProperty.create(false, FullscreenFix::isFullscreenEnabled, FullscreenFix::setFullscreen);
-	public static final BooleanProperty EXCLUSIVE_FULLSCREEN = new BooleanPropertyImpl(getExclusiveFullscreenDefaultValue()) {
-		@Override
-		public void setBoolean(boolean value) {
-			if(value != getBoolean()) {
-				super.setBoolean(value);
-				updateWindow();
-			}
-		}
-	};
+	public static final BooleanProperty EXCLUSIVE_FULLSCREEN = BooleanProperty.create(false, FullscreenFix::isExclusiveFullscreenEnabled, FullscreenFix::setExclusiveFullscreen);
 	public static final BooleanProperty AUTO_MINIMIZE = new BooleanPropertyImpl(false) {
 		@Override
 		public void setBoolean(boolean value) {
 			if(value != getBoolean()) {
 				super.setBoolean(value);
-				updateWindow();
+				SDLHints.SDL_SetHint(SDLHints.SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, value ? "1" : "0");
 			}
 		};
 	};
@@ -66,12 +52,17 @@ public class FullscreenFix {
 	public static final BooleanProperty CAPTURE_CURSOR = new BooleanPropertyImpl(false) {
 		@Override
 		public void setBoolean(boolean value) {
-			super.setBoolean(value);
-			GLFWUtil.updateCursorMode();
+			if(value != getBoolean()) {
+				super.setBoolean(value);
+				WindowAccess access = (WindowAccess)(Object) Minecraft.getInstance().getWindow();
+				if(access != null) {
+					access.doOpdateWindowMouseGrab();
+				}
+			}
 		};
 	};
 	public static final BooleanProperty CONFIG_SCREEN_HOTKEY_ENABLED = new BooleanPropertyImpl(true);
-	public static Property<VideoMode> FULLSCREEN_VIDEO_MODE = Property.create(null, VideoMode::parse).addValueChangeListener(value -> updateWindow());
+	public static Property<VideoMode> FULLSCREEN_VIDEO_MODE = Property.create(null, VideoMode::parse);
 	public static Property<MonitorInfo> LAST_FULLSCREEN_MONITOR = Property.create(null, MonitorInfo::fromConfigString).addValueChangeListener(value -> {
 		debugPrint("Change fullscreen monitor: " + value.toConfigString());
 		CONFIG.save();
@@ -93,6 +84,9 @@ public class FullscreenFix {
 	 * Custom option for the vanilla video settings menu
 	 */
 	public static OptionInstance<Integer> fullscreenOption = createFullscreenOption();
+	
+	public static boolean gameStarted = false;
+	public static boolean fullscreenModeWasChanged = false;
 	
 	public static boolean getExclusiveFullscreenDefaultValue() {
 		if(Util.getPlatform() == OS.LINUX) {
@@ -121,27 +115,21 @@ public class FullscreenFix {
 	////////////////////////////////////
 	
 	public static boolean isFullscreenEnabled() {
-		if(window == null) {
-			return false;
-		}
-		return window.isFullscreen();
+		return Minecraft.getInstance().options.fullscreen().get();
 	}
 	
 	public static void setFullscreen(boolean value) {
-		WindowAccess access = (WindowAccess)(Object)window;
-		access.setFullscreen(value);
-
-		OptionInstance<Boolean> fullscreenOption = getVanillaFullscreenOption();
-		if(fullscreenOption != null) {
-			fullscreenOption.set(value);
-		}
-	}
-	public static void updateWindow() {
-		windowNeedsUpdate = true;
+		Minecraft minecraft = Minecraft.getInstance();
+		minecraft.options.fullscreen().set(value);
+		minecraft.getWindow().updateFullscreenIfChanged();
 	}
 	
-	public static void setWindow(Window window) {
-		FullscreenFix.window = window;
+	public static boolean isExclusiveFullscreenEnabled() {
+		return Minecraft.getInstance().options.exclusiveFullscreen().get();
+	}
+	
+	public static void setExclusiveFullscreen(boolean value) {
+		Minecraft.getInstance().options.exclusiveFullscreen().set(value);
 	}
 	
 	////////////////////////////////////

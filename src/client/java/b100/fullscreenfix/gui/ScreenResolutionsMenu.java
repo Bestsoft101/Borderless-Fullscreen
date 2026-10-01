@@ -1,17 +1,18 @@
 package b100.fullscreenfix.gui;
 
+import static org.lwjgl.sdl.SDLKeycode.*;
+import static org.lwjgl.sdl.SDLVideo.*;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWVidMode;
+
+import org.lwjgl.sdl.SDL_DisplayMode;
 
 import b100.fullscreenfix.FullscreenFix;
 import b100.fullscreenfix.MonitorInfo;
 import b100.fullscreenfix.VideoMode;
-import b100.fullscreenfix.util.GLFWUtil;
 import b100.fullscreenfix.util.Util;
 import b100.lib.client.gui.element.Focusable;
 import b100.lib.client.gui.element.GuiButton;
@@ -23,6 +24,7 @@ import b100.lib.client.gui.screen.GuiScreen;
 import b100.lib.client.gui.util.FocusDirection;
 import b100.lib.client.gui.util.GuiUtils;
 import b100.lib.client.mixin.IScreen;
+import net.minecraft.network.chat.Component;
 
 public class ScreenResolutionsMenu extends GuiScreen {
 	
@@ -44,7 +46,7 @@ public class ScreenResolutionsMenu extends GuiScreen {
 	/**
 	 * Contains all monitors
 	 */
-	protected final Map<Long, Monitor> monitorMap = new HashMap<>();
+	protected final Map<Integer, Monitor> monitorMap = new HashMap<>();
 	
 	/**
 	 * Contains the resolution and refresh rate each monitor is set to
@@ -92,18 +94,17 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		List<Monitor> monitors = new ArrayList<>();
 		
 		int monitorNumber = 0;
-		for(long monitorHandle : GLFWUtil.getMonitors()) {
-			MonitorInfo monitorInfo = new MonitorInfo(monitorHandle);
-			
-			Monitor monitor = monitorMap.get(monitorHandle);
+		
+		for(MonitorInfo monitorInfo : MonitorInfo.getAllMonitors()) {
+			Monitor monitor = monitorMap.get(monitorInfo.displayID);
 			if(monitor == null) {
 				monitor = new Monitor(++monitorNumber, monitorInfo);
-				monitorMap.put(monitorHandle, monitor);
+				monitorMap.put(monitorInfo.displayID, monitor);
 				monitors.add(monitor);
 			}
 			
-			for(GLFWVidMode vidMode : GLFWUtil.getVideoModes(monitorHandle)) {
-				monitor.getOrAdd(vidMode.width(), vidMode.height()).getOrAdd(vidMode);
+			for(SDL_DisplayMode mode : VideoMode.getDisplayModes(monitorInfo.displayID)) {
+				monitor.getOrAdd(mode.w(), mode.h()).getOrAdd(mode);
 			}
 		}
 		
@@ -129,7 +130,7 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		
 		RefreshRate fullscreenMode = getRefreshRate(FullscreenFix.FULLSCREEN_VIDEO_MODE.get());
 		
-		this.primaryMonitor = monitorMap.get(GLFW.glfwGetPrimaryMonitor());
+		this.primaryMonitor = monitorMap.get(SDL_GetPrimaryDisplay());
 		this.previousMode = fullscreenMode;
 		
 		// Focus currently selected resolution
@@ -152,7 +153,7 @@ public class ScreenResolutionsMenu extends GuiScreen {
 	
 	public void apply() {
 		if(selectedMode != null) {
-			FullscreenFix.FULLSCREEN_VIDEO_MODE.set(new VideoMode(selectedMode.monitor.info.handle, selectedMode.vidMode));
+			FullscreenFix.FULLSCREEN_VIDEO_MODE.set(new VideoMode(selectedMode.mode));
 		}else {
 			FullscreenFix.FULLSCREEN_VIDEO_MODE.set(null);
 		}
@@ -174,7 +175,7 @@ public class ScreenResolutionsMenu extends GuiScreen {
 	
 	@Override
 	public boolean keyEvent(int key, int scancode, int modifiers, boolean pressed) {
-		if(pressed && key == GLFW.GLFW_KEY_ENTER) {
+		if(pressed && key == SDLK_RETURN) {
 			apply();
 			back();
 		}
@@ -205,19 +206,19 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		}
 		FullscreenFix.debugPrint("Get RefreshRate: " + videoMode.toConfigString());
 		
-		Monitor monitor = monitorMap.get(videoMode.monitor);
+		Monitor monitor = monitorMap.get(videoMode.mode.displayID());
 		FullscreenFix.debugPrint("  Monitor: " + monitor);
 		if(monitor == null) {
 			return null;
 		}
 		
-		Resolution resolution = monitor.get(videoMode.vidMode.width(), videoMode.vidMode.height());
+		Resolution resolution = monitor.get(videoMode.mode.w(), videoMode.mode.h());
 		FullscreenFix.debugPrint("  Resolution: " + resolution);
 		if(resolution == null) {
 			return null;
 		}
 		
-		RefreshRate refreshRate = resolution.get(videoMode.vidMode);
+		RefreshRate refreshRate = resolution.get(videoMode.mode);
 		FullscreenFix.debugPrint("  Refresh Rate: " + refreshRate);
 		
 		return refreshRate;
@@ -447,7 +448,7 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		public Monitor(int id, MonitorInfo monitorInfo) {
 			this.id = id;
 			this.info = monitorInfo;
-			this.name = GLFW.glfwGetMonitorName(monitorInfo.handle);
+			this.name = SDL_GetDisplayName(id);
 		}
 		
 		public Resolution get(int w, int h) {
@@ -487,27 +488,27 @@ public class ScreenResolutionsMenu extends GuiScreen {
 			this.height = height;
 		}
 		
-		public RefreshRate getOrAdd(GLFWVidMode vidMode) {
-			RefreshRate refreshRate = get(vidMode);
+		public RefreshRate getOrAdd(SDL_DisplayMode mode) {
+			RefreshRate refreshRate = get(mode);
 			if(refreshRate == null) {
-				refreshRate = new RefreshRate(this, vidMode);
+				refreshRate = new RefreshRate(this, mode);
 				refreshRates.add(refreshRate);
 			}
 			return refreshRate;
 		}
 		
-		public RefreshRate get(GLFWVidMode vidMode) {
+		public RefreshRate get(SDL_DisplayMode mode) {
 			for(RefreshRate refreshRate : refreshRates) {
-				if(refreshRate.vidMode.equals(vidMode)) {
+				if(refreshRate.mode.equals(mode)) {
 					return refreshRate;
 				}
 			}
 			return null;
 		}
 		
-		public RefreshRate get(int rate) {
+		public RefreshRate get(float rate) {
 			for(RefreshRate refreshRate : refreshRates) {
-				if(refreshRate.vidMode.refreshRate() == rate) {
+				if(refreshRate.mode.refresh_rate() == rate) {
 					return refreshRate;
 				}
 			}
@@ -527,23 +528,23 @@ public class ScreenResolutionsMenu extends GuiScreen {
 		
 		public final Monitor monitor;
 		public final Resolution resolution;
-		public final GLFWVidMode vidMode;
+		public final SDL_DisplayMode mode;
 		
-		public RefreshRate(Resolution resolution, GLFWVidMode vidMode) {
+		public RefreshRate(Resolution resolution, SDL_DisplayMode mode) {
 			this.monitor = resolution.monitor;
 			this.resolution = resolution;
-			this.vidMode = vidMode;
+			this.mode = mode;
 		}
 		
-		public int get() {
-			return vidMode.refreshRate();
+		public float get() {
+			return mode.refresh_rate();
 		}
 		
 		@Override
 		public String toString() {
 			return "RefreshRate["
 					+ resolution + ","
-					+ vidMode.refreshRate() + "hz"
+					+ mode.refresh_rate() + "hz"
 					+ "]";
 		}
 	}

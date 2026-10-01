@@ -1,19 +1,59 @@
 package b100.fullscreenfix;
 
-import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.sdl.SDLVideo.*;
 
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.glfw.GLFWVidMode;
+import org.lwjgl.sdl.SDL_DisplayMode;
+import org.lwjgl.sdl.SDL_Rect;
+import org.lwjgl.system.MemoryStack;
+
+import com.mojang.blaze3d.platform.Window;
 
 import b100.lib.util.ConfigStringifiable;
-import com.mojang.blaze3d.platform.Window;
 
 public class MonitorInfo implements ConfigStringifiable {
 	
-	public static MonitorInfo getMonitor(Window window, boolean firstUpdate) {
+	public final int displayID;
+	public final int posX;
+	public final int posY;
+	public final int width;
+	public final int height;
+	public final float refreshRate;
+	
+	public MonitorInfo(int displayID, int posX, int posY, int width, int height, float refreshRate) {
+		this.displayID = displayID;
+		this.posX = posX;
+		this.posY = posY;
+		this.width = width;
+		this.height = height;
+		this.refreshRate = refreshRate;
+	}
+	
+	@Override
+	public String toConfigString() {
+		return "x:" + posX + ";y:" + posY + ";w:" + width + ";h:" + height;
+	}
+
+	////////////////////////////////
+	
+	public static MonitorInfo getMonitorForID(int displayID) {
+		SDL_DisplayMode mode = SDL_GetDesktopDisplayMode(displayID);
+		
+		SDL_Rect rect = SDL_Rect.create();
+		SDL_GetDisplayBounds(displayID, rect);
+		
+		int x = rect.x();
+		int y = rect.y();
+		int w = mode.w();
+		int h = mode.h();
+		float refreshRate = mode.refresh_rate();
+		return new MonitorInfo(displayID, x, y, w, h, refreshRate);
+	}
+	
+	public static MonitorInfo getMonitorForWindow(Window window, boolean firstUpdate) {
 		if(firstUpdate) {
 			MonitorInfo last = FullscreenFix.LAST_FULLSCREEN_MONITOR.get();
 			if(last != null) {
@@ -23,45 +63,68 @@ public class MonitorInfo implements ConfigStringifiable {
 				FullscreenFix.debugPrint("No last fullscreen monitor to use!");
 			}
 		}
-		return getMonitor(window.handle());
+		return getMonitorForWindow(window.handle());
 	}
 
-	public static MonitorInfo getMonitor(long window) {
-		int[] x = new int[1];
-		int[] y = new int[1];
-		glfwGetWindowPos(window, x, y);
+	public static MonitorInfo getMonitorForWindow(long window) {
+		int x, y, w, h;
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			IntBuffer i1 = stack.mallocInt(2);
+			IntBuffer i2 = stack.mallocInt(2);
+
+			i1.position(0);
+			i2.position(0);
+			SDL_GetWindowPosition(window, i1, i2);
+			
+			i1.position(1);
+			i2.position(1);
+			SDL_GetWindowSize(window, i1, i2);
+			
+			x = i1.get(0);
+			y = i2.get(0);
+			w = i1.get(1);
+			h = i2.get(1);
+		}
 		
-		int[] w = new int[1];
-		int[] h = new int[1];
-		glfwGetWindowSize(window, w, h);
-		
-		return getMonitorAt(x[0] + w[0] / 2, y[0] + h[0] / 2);
+		return getMonitorAt(x + w / 2, y + h / 2);
 	}
 	
 	public static MonitorInfo getMonitorAt(int x, int y) {
-		PointerBuffer monitorPointers = glfwGetMonitors();
+		IntBuffer displayIDs = SDL_GetDisplays();
 		
-		for(int i = monitorPointers.position(); i < monitorPointers.limit(); i++) {
-			long monitor = monitorPointers.get(i);
+		for(int i = displayIDs.position(); i < displayIDs.limit(); i++) {
+			int displayID = displayIDs.get(i);
 			
-			MonitorInfo info = new MonitorInfo(monitor);
+			MonitorInfo info = getMonitorForID(displayID);
 			if(x >= info.posX && y >= info.posY && x < info.posX + info.width && y < info.posY + info.height) {
 				return info;
 			}
 		}
 		
-		return new MonitorInfo(glfwGetPrimaryMonitor());
+		return getMonitorForID(SDL_GetPrimaryDisplay());
+	}
+	
+	public static MonitorInfo findMonitor(int x, int y, int width, int height) {
+		for(MonitorInfo monitorInfo : getAllMonitors()) {
+			if(monitorInfo.posX == x
+					&& monitorInfo.posY == y
+					&& monitorInfo.width == width
+					&& monitorInfo.height == height) {
+				return monitorInfo;
+			}
+		}
+		return null;
 	}
 	
 	public static List<MonitorInfo> getAllMonitors() {
 		List<MonitorInfo> monitorInfos = new ArrayList<>();
+
+		IntBuffer displayIDs = SDL_GetDisplays();
 		
-		PointerBuffer monitors = glfwGetMonitors();
-		
-		while(monitors.hasRemaining()) {
-			long monitor = monitors.get();
+		while(displayIDs.hasRemaining()) {
+			int displayID = displayIDs.get();
 			
-			monitorInfos.add(new MonitorInfo(monitor));
+			monitorInfos.add(getMonitorForID(displayID));
 		}
 		
 		return monitorInfos;
@@ -101,36 +164,6 @@ public class MonitorInfo implements ConfigStringifiable {
 			}
 		}
 		return null;
-	}
-	
-	////////////////////////////////
-	
-	public final long handle;
-	public final int posX;
-	public final int posY;
-	public final int width;
-	public final int height;
-	public final int refreshRate;
-	
-	public MonitorInfo(long monitor) {
-		this.handle = monitor;
-		
-		GLFWVidMode vidmode = glfwGetVideoMode(monitor);
-		
-		int[] x = new int[1];
-		int[] y = new int[1];
-		glfwGetMonitorPos(monitor, x, y);
-		posX = x[0];
-		posY = y[0];
-		
-		width = vidmode.width();
-		height = vidmode.height();
-		refreshRate = vidmode.refreshRate();
-	}
-	
-	@Override
-	public String toConfigString() {
-		return "x:" + posX + ";y:" + posY + ";w:" + width + ";h:" + height;
 	}
 	
 	public static boolean comparePositionAndSize(MonitorInfo i1, MonitorInfo i2) {

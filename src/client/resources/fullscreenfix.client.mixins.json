@@ -5,8 +5,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"access.WindowAccess",
-		"InputUtilMixin",
 		"MinecraftMixin",
+		"TitleScreenMixin",
 		"VideoOptionsScreenMixin",
 		"WindowMixin"
 	],
