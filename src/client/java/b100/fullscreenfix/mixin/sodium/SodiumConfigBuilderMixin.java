@@ -17,7 +17,7 @@ import net.caffeinemc.mods.sodium.client.gui.SodiumConfigBuilder;
 @Mixin(value = SodiumConfigBuilder.class, remap = false)
 public class SodiumConfigBuilderMixin {
 	
-	@WrapOperation(method = "lambda$buildGeneralPage$6", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/caffeinemc/mods/sodium/client/config/structure/Config;onGameNeedsRestart()V"))
+	@WrapOperation(method = "lambda$buildGeneralPage$4", at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/caffeinemc/mods/sodium/client/config/structure/Config;onGameNeedsRestart()V"))
 	private static void removeRestartRequiredMessage(Operation<Void> original) {
 		
 	}
