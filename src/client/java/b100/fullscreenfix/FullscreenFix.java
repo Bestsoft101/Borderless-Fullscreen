@@ -3,7 +3,6 @@ package b100.fullscreenfix;
 import static b100.fullscreenfix.Global.*;
 
 import java.util.Optional;
-import java.util.function.Function;
 
 import org.lwjgl.sdl.SDLHints;
 
@@ -20,13 +19,9 @@ import b100.lib.config.property.Property;
 import b100.lib.translate.Translations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
-import net.minecraft.client.OptionInstance.TooltipSupplier;
-import net.minecraft.client.OptionInstance.ValueUpdateListener;
-import net.minecraft.client.Options;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.OptionInstance.ButtonFactory;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.util.Util.OS;
 
@@ -142,8 +137,8 @@ public class FullscreenFix {
 				(text, value) -> Component.nullToEmpty("idkwhatthisdoes"),
 				new OptionInstance.ValueSet<>() {
 					@Override
-					public Function<OptionInstance<Integer>, AbstractWidget> createButton(TooltipSupplier<Integer> tooltipFactory, Options gameOptions, int x, int y, int width, ValueUpdateListener<? super Integer> onValueChanged) {
-						return option -> {
+					public ButtonFactory<Integer> buttonFactory() {
+						return (instance, tooltip, options, x, y, width, onValueChanged) -> {
 							final Button button = Button.builder(getFullscreenModeDisplayText(), (pressedButton) -> {
 								setFullscreenMode(getCurrentFullscreenMode().next());
 								pressedButton.setMessage(getFullscreenModeDisplayText());
@@ -153,7 +148,7 @@ public class FullscreenFix {
 					}
 					@Override
 					public Optional<Integer> validateValue(Integer value) {
-						return Optional.of(Mth.clamp(value, 0, 2));
+						return Optional.of(Math.clamp(value, 0, 2));
 					}
 					@Override
 					public Codec<Integer> codec() {

@@ -180,12 +180,12 @@ public class ScreenResolutionsMenu extends GuiScreen {
 	}
 	
 	@Override
-	public boolean keyEvent(int key, int scancode, int modifiers, boolean pressed) {
+	public boolean keyEvent(int key, int scancode, int modifiers, boolean pressed, boolean repeat) {
 		if(pressed && key == SDLK_RETURN) {
 			apply();
 			back();
 		}
-		return super.keyEvent(key, scancode, modifiers, pressed);
+		return super.keyEvent(key, scancode, modifiers, pressed, repeat);
 	}
 	
 	@Override
